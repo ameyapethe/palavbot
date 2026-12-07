@@ -1,9 +1,10 @@
 name: Teardown
 
-# One-shot cleanup for the deprecated palavbot AWS environment.
+# One-shot cleanup for the retired palavbot AWS environment.
 #
-# This repo has been deprecated and moved to the palav app repo. This
-# workflow removes the AWS resources previously stood up by `deploy.yml`:
+# The stand-alone palavbot service has been retired; the chatbot now
+# runs inside the palav app on AWS Bedrock. This workflow removes the
+# AWS resources previously stood up by `deploy.yml`:
 #   - CloudFormation stack palavbot-<target>  (API Gateway, Lambda, log groups)
 #   - ECR repository       palavbot-<target>  (emptied before delete)
 #

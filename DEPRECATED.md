@@ -1,9 +1,12 @@
-# DEPRECATED
+# RETIRED
 
-**THIS HAS BEEN DEPRECATED IN LIVE ENVIRONMENT AND MOVED TO PALAV APP REPO.**
+**THIS HAS BEEN RETIRED IN LIVE ENVIRONMENT AND MOVED IN-APP, NOW RUNNING ON AWS BEDROCK IN THE PALAV APP REPO.**
 
-Do not deploy from this repository. The live palavbot service is now
-built, deployed, and operated from the **palav app** repo. File issues
-and open pull requests there.
+The stand-alone palavbot service (FastAPI + OpenAI + FAISS, Lambda +
+API Gateway) is no longer running. The chatbot has been reimplemented
+inside the palav app itself, backed by AWS Bedrock. Do not deploy from
+this repository; file issues and open pull requests in the palav app
+repo instead.
 
-See `README.md` for details.
+See `README.md` for details and for the Teardown workflow that removes
+the old AWS stacks.

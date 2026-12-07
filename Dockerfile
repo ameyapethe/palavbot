@@ -1,6 +1,6 @@
-# DEPRECATED: palavbot has been deprecated in live environment and moved
-# to the palav app repo. This image should no longer be built or pushed
-# for production use. See README.md.
+# RETIRED: The stand-alone palavbot service has been retired. The chatbot
+# now runs inside the palav app on AWS Bedrock. This image should no
+# longer be built or pushed. See README.md.
 #
 # ARM64 / Graviton container for AWS Lambda via AWS Lambda Web Adapter.
 # The Web Adapter lets us run FastAPI/uvicorn unchanged; it translates

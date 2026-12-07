@@ -1,14 +1,15 @@
 name: Deploy
 
+# RETIRED: The stand-alone palavbot service has been retired. The chatbot
+# now runs inside the palav app on AWS Bedrock. Do not run this workflow.
+# The `palavbot-test` / `palavbot-prod` stacks are to be torn down via
+# the Teardown workflow. See README.md / DEPRECATED.md for context.
+
 on:
-  push:
-    branches: [main]
-  schedule:
-    # Weekly index refresh: Sunday 05:00 UTC (~midnight US Eastern).
-    # Educational/medical sources rarely change, so weekly is plenty.
-    # Scheduled + push runs always target `test`; promoting to `prod`
-    # is an explicit workflow_dispatch action.
-    - cron: "0 5 * * 0"
+  # Auto-triggers (push to main, weekly schedule) removed as part of the
+  # repo-deprecation migration. The only remaining entrypoint is a manual
+  # workflow_dispatch that must pass the deprecation-acknowledgement gate
+  # in the first job step.
   workflow_dispatch:
     inputs:
       target:
@@ -16,6 +17,12 @@ on:
         type: choice
         options: [test, prod]
         default: test
+      confirm_deprecated:
+        description: >-
+          Type exactly: I UNDERSTAND THIS REPO IS DEPRECATED
+        type: string
+        required: true
+        default: ""
 
 permissions:
   id-token: write
@@ -43,6 +50,20 @@ jobs:
       # Per-env split would be /palavbot/{target}/openai_api_key.
       OPENAI_KEY_PARAM: /palavbot/openai_api_key
     steps:
+      - name: Deprecation gate
+        env:
+          CONFIRM: ${{ github.event.inputs.confirm_deprecated }}
+        run: |
+          expected="I UNDERSTAND THIS REPO IS DEPRECATED"
+          if [ "$CONFIRM" != "$expected" ]; then
+            echo "::error::This repository has been deprecated and moved to the palav app repo."
+            echo "::error::Refusing to deploy. See README.md / DEPRECATED.md."
+            echo "::error::If you truly must deploy from this repo, re-run with"
+            echo "::error::confirm_deprecated set to: $expected"
+            exit 1
+          fi
+          echo "Deprecation acknowledgement accepted. Proceeding."
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5

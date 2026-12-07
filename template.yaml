@@ -1,6 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Palavbot backend - Lambda container behind HTTP API, validating JWTs from an externally-managed Cognito User Pool.
+Description: >-
+  [RETIRED - replaced by in-app Bedrock chatbot in palav app repo] Palavbot
+  backend - Lambda container behind HTTP API, validating JWTs from an
+  externally-managed Cognito User Pool. Do not deploy; tear this stack
+  down via the Teardown workflow. See README.md.
 
 Parameters:
   StackName:

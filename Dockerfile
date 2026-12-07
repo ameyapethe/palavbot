@@ -1,3 +1,7 @@
+# RETIRED: The stand-alone palavbot service has been retired. The chatbot
+# now runs inside the palav app on AWS Bedrock. This image should no
+# longer be built or pushed. See README.md.
+#
 # ARM64 / Graviton container for AWS Lambda via AWS Lambda Web Adapter.
 # The Web Adapter lets us run FastAPI/uvicorn unchanged; it translates
 # API Gateway events to HTTP calls against localhost:$PORT.

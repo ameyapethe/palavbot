@@ -1,0 +1,138 @@
+name: Teardown
+
+# One-shot cleanup for the retired palavbot AWS environment.
+#
+# The stand-alone palavbot service has been retired; the chatbot now
+# runs inside the palav app on AWS Bedrock. This workflow removes the
+# AWS resources previously stood up by `deploy.yml`:
+#   - CloudFormation stack palavbot-<target>  (API Gateway, Lambda, log groups)
+#   - ECR repository       palavbot-<target>  (emptied before delete)
+#
+# Intentionally does NOT touch:
+#   - SSM parameter /palavbot/openai_api_key  (shared between test and prod;
+#     delete manually once BOTH are torn down and the palav app no longer
+#     reads it, if that migration keeps it elsewhere)
+#   - The externally-managed Cognito user pools used by the frontend
+#   - The Lambda SAM-managed S3 bucket (`sam deploy --resolve-s3` creates
+#     one per account; shared with other SAM apps, leave alone)
+#
+# Run once with target=test, confirm success, then once with target=prod.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment to tear down
+        type: choice
+        options: [test, prod]
+        required: true
+      confirm_teardown:
+        description: >-
+          Type exactly: DELETE palavbot-<target>
+          (e.g. "DELETE palavbot-prod")
+        type: string
+        required: true
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: teardown-${{ github.event.inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  teardown:
+    runs-on: ubuntu-latest
+    # Reuses the same per-environment AWS role + required-reviewers gate
+    # that `deploy.yml` uses, so prod teardown still needs approval.
+    environment: ${{ github.event.inputs.target }}
+    env:
+      AWS_REGION: us-east-1
+      TARGET: ${{ github.event.inputs.target }}
+      STACK_NAME: palavbot-${{ github.event.inputs.target }}
+      ECR_REPOSITORY: palavbot-${{ github.event.inputs.target }}
+    steps:
+      - name: Teardown confirmation gate
+        env:
+          CONFIRM: ${{ github.event.inputs.confirm_teardown }}
+        run: |
+          expected="DELETE $STACK_NAME"
+          if [ "$CONFIRM" != "$expected" ]; then
+            echo "::error::Teardown confirmation does not match."
+            echo "::error::Re-run with confirm_teardown set to: $expected"
+            exit 1
+          fi
+          echo "Teardown confirmed for $STACK_NAME."
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Show stack + ECR state before teardown
+        run: |
+          echo "---- CloudFormation stack ----"
+          aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+            --query "Stacks[0].{Name:StackName,Status:StackStatus,Created:CreationTime}" \
+            --output table || echo "(stack not found)"
+          echo "---- ECR repository ----"
+          aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" \
+            --query "repositories[0].{Name:repositoryName,Uri:repositoryUri,Created:createdAt}" \
+            --output table || echo "(repo not found)"
+
+      - name: Delete CloudFormation stack
+        # The stack owns API Gateway, Lambda, log groups and the JWT
+        # authorizer. Deleting it frees those; Cognito is external and
+        # left in place.
+        run: |
+          if aws cloudformation describe-stacks --stack-name "$STACK_NAME" >/dev/null 2>&1; then
+            echo "Deleting stack $STACK_NAME..."
+            aws cloudformation delete-stack --stack-name "$STACK_NAME"
+            aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME"
+            echo "Stack $STACK_NAME deleted."
+          else
+            echo "Stack $STACK_NAME not present; skipping."
+          fi
+
+      - name: Empty and delete ECR repository
+        # `delete-repository` refuses when images are present; empty it
+        # first. `--force` on the delete is belt-and-braces in case a
+        # push raced our batch-delete.
+        run: |
+          if aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" >/dev/null 2>&1; then
+            echo "Emptying ECR repository $ECR_REPOSITORY..."
+            image_ids=$(aws ecr list-images --repository-name "$ECR_REPOSITORY" \
+              --query 'imageIds[*]' --output json)
+            if [ "$image_ids" != "[]" ] && [ -n "$image_ids" ]; then
+              aws ecr batch-delete-image --repository-name "$ECR_REPOSITORY" \
+                --image-ids "$image_ids" >/dev/null
+            fi
+            echo "Deleting ECR repository $ECR_REPOSITORY..."
+            aws ecr delete-repository --repository-name "$ECR_REPOSITORY" --force
+            echo "ECR repository $ECR_REPOSITORY deleted."
+          else
+            echo "ECR repository $ECR_REPOSITORY not present; skipping."
+          fi
+
+      - name: Post-teardown verification
+        run: |
+          echo "---- Post-teardown checks ----"
+          if aws cloudformation describe-stacks --stack-name "$STACK_NAME" >/dev/null 2>&1; then
+            echo "::error::Stack $STACK_NAME still exists."
+            exit 1
+          else
+            echo "OK: stack $STACK_NAME gone."
+          fi
+          if aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::ECR repository $ECR_REPOSITORY still exists."
+            exit 1
+          else
+            echo "OK: ECR repository $ECR_REPOSITORY gone."
+          fi
+          echo ""
+          echo "Teardown complete for $TARGET."
+          echo "Reminder: SSM param /palavbot/openai_api_key is shared"
+          echo "between test and prod and was NOT deleted. Delete it manually"
+          echo "once both environments are gone."

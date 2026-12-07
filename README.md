@@ -17,6 +17,29 @@
 > This repo is archived-in-place for history. All files below describe
 > the former, stand-alone backend as it existed before the migration.
 
+## Tearing down the old AWS environment
+
+Use the manual **Teardown** GitHub Actions workflow to remove the old
+`palavbot-test` and `palavbot-prod` AWS environments after the palav app
+repo is fully serving traffic.
+
+Actions → **Teardown** → Run workflow:
+
+1. `target`: `test` (run this first), then re-run with `prod`.
+2. `confirm_teardown`: type exactly `DELETE palavbot-test` (or
+   `DELETE palavbot-prod`). The workflow refuses any other value.
+3. For `prod`, the `prod` GitHub Environment's required-reviewers gate
+   still applies — approve the deployment review.
+
+The workflow deletes the CloudFormation stack (API Gateway, Lambda, log
+groups) and the ECR repo (after emptying it). It intentionally leaves
+`/palavbot/openai_api_key` in SSM, because it's shared between `test`
+and `prod`; delete it manually after both environments are gone.
+
+The old **Deploy** workflow still exists but now has no auto-triggers
+and requires typing a deprecation acknowledgement string — it is gated,
+not removed, so emergency re-deploys during cutover are still possible.
+
 ---
 
 ## Former scope (historical)

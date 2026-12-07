@@ -1,5 +1,10 @@
 name: Deploy
 
+# DEPRECATED: This repo has been deprecated in live environment and moved
+# to the palav app repo. Do not run this workflow against prod. The
+# `palavbot-test` / `palavbot-prod` stacks are retained for reference only.
+# See README.md / DEPRECATED.md for context.
+
 on:
   push:
     branches: [main]
